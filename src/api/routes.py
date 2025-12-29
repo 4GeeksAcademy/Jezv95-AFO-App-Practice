@@ -5,6 +5,7 @@ from flask import Flask, request, jsonify, url_for, Blueprint
 from api.models import db, User, Order
 from api.utils import generate_sitemap, APIException
 from flask_cors import CORS
+from datetime import datetime, timezone, date
 
 api = Blueprint('api', __name__)
 
@@ -102,24 +103,36 @@ def get_all_orders():
     return jsonify(results), 200
 
 
-@api.route('/users/<int:user_id>', methods=['GET'])
-def get_user(user_id):
-    user = User.query.filter_by(id=user_id).first()
-    if user is None:
+@api.route('/orders/<int:order_id>', methods=['GET'])
+def get_order(order_id):
+    order = Order.query.filter_by(id=order_id).first()
+    if order is None:
         return {"error-msg": "enter a valid user"}, 400
-    return jsonify(user.serialize()), 200
+    return jsonify(order.serialize()), 200
 
 
-@api.route('/users', methods=['POST'])
-def add_user():
+@api.route('/orders', methods=['POST'])
+def add_order():
     body = request.get_json()
-    user = User(username=body["username"], name=body["name"],
-                password=body["password"], email=body["email"])
-    db.session.add(user)
+    date_order = datetime.strptime(body["order_date"], '%Y-%m-%d').date() if body.get("order_date") else None
+    date_finish = datetime.strptime(body["finish_date"], '%Y-%m-%d').date() if body.get("finish_date") else None
+
+    new_order = Order(
+        order_date=date_order,
+        description=body["description"],
+        price=body["price"],
+        tax=body["tax"],
+        amount_paid=body["amount_paid"],
+        amount_debt=body["amount_debt"],
+        finish_date=date_finish,
+        # client_id=body["client_id"], # No olvides los IDs de relación
+        # pay_method_id=body["pay_method_id"]
+    )
+
+    db.session.add(new_order)
     db.session.commit()
-    response_body = {
-        "se creo el usuario ": user.serialize()
-    }
+
+    return jsonify({"msg": "Orden creada con éxito", "order": new_order.serialize()}), 201
     return jsonify(response_body), 200
 
 
